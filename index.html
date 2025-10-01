@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>NeoStream - AI Movie Streaming</title>
+
+  <!-- Manrope font -->
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CDN for utility classes -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    /* ------------- Theme colors ------------- */
+    :root {
+      --bg-dark: #07070b;
+      --card: rgba(255,255,255,0.02);
+      --muted: #9aa7b0;
+      --purple-600: #6d28d9;
+      --purple-400: #a78bfa;
+      --accent: linear-gradient(90deg, #8b5cf6, #7c3aed);
+    }
+
+    /* ------------- Base ------------- */
+    html,body { height: 100%; }
+    body {
+      font-family: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg, #03030a 0%, var(--bg-dark) 100%);
+      margin: 0;
+      color: #e6eef0;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    a { color: inherit; text-decoration: none; }
+
+    /* ------------- Header (not sticky) ------------- */
+    header.site-header {
+      width: 100%;
+      background: linear-gradient(180deg, rgba(12,10,20,0.6), rgba(12,10,20,0.45));
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+      backdrop-filter: blur(6px);
+      padding: 12px 18px;
+    }
+    .nav-inner { max-width: 1200px; margin: 0 auto; display:flex; gap:12px; align-items:center; justify-content:space-between; }
+    .brand { color: var(--purple-400); font-size: 1.2rem; font-weight: 500; letter-spacing: -0.01em; }
+
+    /* ------------- Hero ------------- */
+    #hero {
+      max-width: 1300px;
+      margin: 18px auto 28px;
+      height: min(76vh, 620px);
+      border-radius: 14px;
+      overflow: hidden;
+      position: relative;
+      display: block;
+      background: linear-gradient(180deg, rgba(0,0,0,0.15), rgba(0,0,0,0.45));
+      border: 1px solid rgba(255,255,255,0.03);
+    }
+    .slides { display:flex; height:100%; transition: transform 0.72s cubic-bezier(.2,.9,.2,1); }
+    .slide { min-width: 100%; height:100%; position:relative; }
+    .slide img { width:100%; height:100%; object-fit:cover; filter: brightness(0.62); display:block; }
+
+    .hero-panel {
+      position: absolute;
+      left: 32px;
+      bottom: 32px;
+      max-width: 900px;
+      background: rgba(10,8,20,0.6);
+      border-radius: 12px;
+      padding: 22px;
+      border: 1px solid rgba(255,255,255,0.03);
+      backdrop-filter: blur(8px);
+    }
+    .hero-title { font-size: clamp(20px, 2.6vw, 34px); margin: 0 0 8px; color: #fff; font-weight: 500; }
+    .hero-overview { color: #cfe7ea; margin-bottom: 14px; line-height: 1.25; max-height: 3.6em; overflow: hidden; }
+
+    .hero-actions { display:flex; gap:10px; align-items:center; }
+
+    /* ------------- Sections ------------- */
+    .section {
+      max-width: 1200px;
+      margin: 18px auto;
+      padding: 0 18px;
+    }
+    .section h2 {
+      color: var(--purple-400);
+      font-weight: 500;
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+    }
+
+    /* horizontal row */
+    .h-row { display:flex; gap:14px; overflow-x:auto; padding-bottom:10px; }
+    .h-row::-webkit-scrollbar { height: 10px; }
+    .h-row::-webkit-scrollbar-thumb { background: rgba(120, 80, 250, 0.18); border-radius: 8px; }
+
+    /* movie card */
+    .movie-card {
+      min-width: 160px;
+      max-width: 200px;
+      background: var(--card);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.03);
+      transition: transform .22s ease, box-shadow .22s ease;
+      cursor: pointer;
+      display:flex; flex-direction:column;
+    }
+    .movie-card:hover { transform: translateY(-8px); box-shadow: 0 18px 40px rgba(30,10,90,0.12); }
+    .movie-poster { width:100%; height: 260px; object-fit: cover; display:block; }
+    .movie-info { padding:10px; color:#dbeff0; }
+    .movie-title { font-size: 0.96rem; margin-bottom:6px; color:#e6eef0; }
+    .movie-meta { font-size: 0.82rem; color: var(--muted); }
+
+    /* watch button */
+    .btn-primary {
+      background: var(--accent);
+      padding:8px 12px; border-radius:10px; color:#fff; font-weight:500; display:inline-block;
+      border: none; cursor:pointer;
+    }
+    .btn-ghost { padding:8px 10px; border-radius:10px; border: 1px solid rgba(255,255,255,0.06); background: transparent; color:#eaf5f6; cursor:pointer; }
+
+    /* ------------- Modal ------------- */
+    .modal-backdrop {
+      position: fixed; inset: 0; display:none; align-items:center; justify-content:center;
+      background: rgba(4,3,7,0.6); z-index: 80; padding: 18px;
+    }
+    .modal {
+      width: 100%; max-width: 1000px; background: linear-gradient(180deg, rgba(12,10,18,0.98), rgba(8,7,12,0.98));
+      border-radius: 12px; padding: 16px; display:grid; grid-template-columns: 300px 1fr; gap: 14px;
+      border: 1px solid rgba(255,255,255,0.03);
+    }
+    .modal-left img { width:100%; height: 460px; object-fit:cover; border-radius: 8px; }
+    .modal-right { color:#dfeff0; display:flex; flex-direction:column; gap:10px; }
+    .modal-player { width:100%; height:420px; border:0; border-radius:8px; }
+
+    @media (max-width: 900px) {
+      .modal { grid-template-columns: 1fr; }
+      .modal-left img { height: 260px; }
+      .modal-player { height: 300px; }
+      #hero { margin: 12px; height: 52vh; }
+      .hero-panel { left: 18px; right: 18px; padding: 14px; bottom: 18px; max-width: calc(100% - 36px); }
+    }
+
+    /* ------------- Assistant ------------- */
+    .assistant-fab { position: fixed; right: 20px; bottom: 20px; z-index: 90; background: var(--purple-600); color: #fff; width:56px; height:56px; border-radius: 999px; display:flex; align-items:center; justify-content:center; cursor:pointer; border:none; box-shadow: 0 12px 40px rgba(40,20,120,0.16); }
+    .assistant-panel { position: fixed; right: 20px; bottom: 90px; width: 380px; max-width: calc(100% - 40px); height: 520px; z-index: 90; display:none; border-radius: 12px; background: linear-gradient(180deg, rgba(6,6,10,0.96), rgba(8,8,14,0.98)); border: 1px solid rgba(255,255,255,0.03); overflow:hidden; }
+    .assistant-header { padding:10px 12px; border-bottom: 1px solid rgba(255,255,255,0.02); display:flex; align-items:center; justify-content:space-between; color:#dfeff0; }
+    .assistant-body { padding:12px; height: calc(100% - 120px); overflow:auto; display:flex; flex-direction:column; gap:10px; }
+    .assistant-input { padding:10px; display:flex; gap:8px; align-items:center; border-top: 1px solid rgba(255,255,255,0.02); background: transparent; }
+
+    .bubble { padding:10px 12px; border-radius: 12px; max-width: 86%; line-height:1.25; }
+    .bubble.user { margin-left:auto; background: rgba(120,90,240,0.12); color:#fff; }
+    .bubble.ai { background: rgba(255,255,255,0.02); color:#e6f6f6; }
+
+    .small-card { display:flex; gap:8px; align-items:center; padding:8px; border-radius:8px; background: rgba(255,255,255,0.01); border: 1px solid rgba(255,255,255,0.02); cursor:pointer; }
+    .small-card img { width:64px; height:90px; object-fit:cover; border-radius:6px; }
+
+    /* ------------- Suggestions ------------- */
+    .suggestions { position:absolute; top:44px; right:0; width: 320px; background: rgba(6,6,10,0.98); border: 1px solid rgba(255,255,255,0.03); border-radius:8px; overflow:auto; z-index: 95; display:none; }
+    .suggestion { display:flex; gap:8px; align-items:center; padding:8px; cursor:pointer; border-bottom: 1px solid rgba(255,255,255,0.02); }
+    .suggestion:hover { background: rgba(255,255,255,0.01); }
+
+    /* watchlist slide panel */
+    .watchlist-panel { position: fixed; left: 20px; top: 20px; width: 320px; max-width: calc(100% - 40px); height: 520px; background: linear-gradient(180deg, rgba(6,6,10,0.96), rgba(8,8,14,0.98)); border-radius:12px; z-index: 90; padding:12px; display:none; overflow:auto; border: 1px solid rgba(255,255,255,0.03); }
+    .tiny { font-size: 0.85rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+
+  <!-- header not sticky -->
+  <header class="site-header">
+    <div class="nav-inner">
+      <div style="display:flex; gap:12px; align-items:center;">
+        <div class="brand">NeoStream</div>
+        <div class="tiny" style="display:none">AI powered</div>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:10px; position:relative;">
+        <div style="position:relative;">
+          <input id="searchInput" placeholder="Search movies or ask in natural language" style="background:transparent; border:1px solid rgba(255,255,255,0.04); padding:8px 10px; border-radius:8px; width:320px; color:#e9f8f7;" />
+          <div id="suggestions" class="suggestions"></div>
+        </div>
+
+        <button id="openWatchlist" class="btn-ghost">Watchlist</button>
+        <button id="openAssistantTop" class="btn-primary">AI Assistant</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- hero -->
+  <main>
+    <section id="hero" aria-label="Featured movies">
+      <div class="slides" id="slides"></div>
+
+      <div class="hero-panel" role="region" aria-label="Hero information">
+        <div id="heroTitle" class="hero-title">Loading</div>
+        <div id="heroOverview" class="hero-overview">Loading description</div>
+        <div class="hero-actions">
+          <button id="heroWatchBtn" class="btn-primary">Play</button>
+          <button id="heroDetailBtn" class="btn-ghost">Details</button>
+          <label style="display:flex; align-items:center; gap:8px; margin-left:auto; color:var(--muted); font-size:0.9rem;">
+            <input id="modalAutoplay" type="checkbox" checked /> autoplay
+          </label>
+        </div>
+      </div>
+
+      <div style="position:absolute; left:50%; transform:translateX(-50%); bottom:14px; display:flex; gap:8px;">
+        <div id="heroDots" style="display:flex; gap:6px;"></div>
+      </div>
+    </section>
+
+    <!-- trending -->
+    <section class="section" id="trendingSection">
+      <h2>Trending Now</h2>
+      <div class="h-row" id="trendingRow"></div>
+    </section>
+
+    <!-- genres -->
+    <section class="section" id="genresSection">
+      <h2>Explore by Genre</h2>
+      <div class="h-row" id="genreRow"></div>
+    </section>
+
+    <!-- weather based -->
+    <section class="section" id="weatherSection">
+      <h2 id="weatherHeading">Recommendations for you</h2>
+      <div class="h-row" id="weatherRow"></div>
+    </section>
+
+    <!-- AI picks -->
+    <section class="section" id="aiSection">
+      <h2>AI Picks</h2>
+      <div class="h-row" id="aiRow"></div>
+    </section>
+
+    <div style="height:30px"></div>
+  </main>
+
+  <!-- modal -->
+  <div id="modalBackdrop" class="modal-backdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-label="Movie player">
+      <div class="modal-left">
+        <img id="modalPoster" alt="poster" src="" />
+      </div>
+      <div class="modal-right">
+        <div>
+          <h3 id="modalTitle" style="margin:0; font-weight:500; color:#fff;"></h3>
+          <div id="modalMeta" class="tiny" style="margin-top:6px;"></div>
+        </div>
+
+        <p id="modalOverview" style="color:#cfeff1;"></p>
+
+        <div style="margin-top:6px;">
+          <div style="margin-bottom:8px; color:var(--muted); font-size:0.95rem;">Player</div>
+          <iframe id="modalPlayer" class="modal-player" src="" allowfullscreen allow="autoplay"></iframe>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:10px; align-items:center;">
+          <a id="modalDownload" class="btn-primary" target="_blank" rel="noopener">Download</a>
+          <button id="addWatchlistBtn" class="btn-ghost">Add to watchlist</button>
+          <div style="margin-left:auto;">
+            <button id="modalCloseBtn" class="btn-ghost">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- watchlist panel -->
+  <div id="watchlistPanel" class="watchlist-panel" aria-hidden="true">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <div style="font-weight:500">My Watchlist</div>
+      <div>
+        <button id="closeWatchlist" class="btn-ghost">Close</button>
+      </div>
+    </div>
+    <div id="watchlistContent" style="display:flex; flex-direction:column; gap:10px;"></div>
+    <div style="margin-top:10px; color:var(--muted); font-size:0.9rem;">Saved locally in your browser</div>
+  </div>
+
+  <!-- assistant -->
+  <button id="assistantFab" class="assistant-fab" aria-label="Open assistant">AI</button>
+
+  <div id="assistantPanel" class="assistant-panel" aria-hidden="true">
+    <div class="assistant-header">
+      <div style="font-weight:500">NeoStream Assistant</div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button id="openWatchlistSmall" class="btn-ghost" title="Open watchlist">Watchlist</button>
+        <button id="assistantClose" class="btn-ghost">Close</button>
+      </div>
+    </div>
+    <div id="assistantBody" class="assistant-body" role="log" aria-live="polite"></div>
+
+    <div class="assistant-input">
+      <input id="assistantInput" placeholder="e.g. find a short thriller under 100 minutes" style="flex:1; background:transparent; border:1px solid rgba(255,255,255,0.03); padding:8px 10px; border-radius:8px; color:#eaf5f6;" />
+      <button id="assistantSend" class="btn-primary">Ask</button>
+    </div>
+  </div>
+
+  <!-- templates -->
+  <template id="movieCardTemplate">
+    <div class="movie-card">
+      <img class="movie-poster" alt="poster" />
+      <div class="movie-info">
+        <div class="movie-title"></div>
+        <div class="movie-meta"></div>
+      </div>
+    </div>
+  </template>
+
+  <template id="smallCardTemplate">
+    <div class="small-card">
+      <img alt="poster" />
+      <div>
+        <div class="s-title"></div>
+        <div class="s-meta tiny"></div>
+      </div>
+    </div>
+  </template>
+
+  <script>
+  /* ========= Keys and endpoints ========= */
+  const TMDB_KEY = "f5707e33d829c09755f8b9ca50da00bd";
+  const WEATHER_KEY = "5fa3acc7f5ed4f8b98c111244241710";
+  const GEMINI_KEY = "AIzaSyDkYapPWNIZuYdt6F-OlG2ov7Zrd9bIZe8";
+
+  const TMDB_BASE = "https://api.themoviedb.org/3";
+  const WEATHER_BASE = "http://api.weatherapi.com/v1";
+
+  /* ========= network helpers ========= */
+  async function safeFetch(url, opts = {}) {
+    try {
+      const res = await fetch(url, opts);
+      if (!res.ok) throw new Error(res.status + " " + res.statusText);
+      return await res.json();
+    } catch (err) {
+      console.error("Fetch error", url, err);
+      return null;
+    }
+  }
+
+  function tmdbUrl(path, params = {}) {
+    const u = new URL(TMDB_BASE + path);
+    u.searchParams.set("api_key", TMDB_KEY);
+    Object.keys(params).forEach(k => { if (params[k] !== undefined) u.searchParams.set(k, params[k]); });
+    return u.toString();
+  }
+
+  async function tmdb(path, params) { return await safeFetch(tmdbUrl(path, params)); }
+  async function getPopular() { return await tmdb("/movie/popular", { language: "en-US", page: 1 }); }
+  async function getTrending() { return await tmdb("/trending/movie/week"); }
+  async function getMovie(id) { return await tmdb(`/movie/${id}`, { append_to_response: "videos,credits" }); }
+  async function searchTMDB(query) { return await tmdb("/search/movie", { query, language: "en-US", page: 1, include_adult: false }); }
+  async function discoverGenre(id) { return await tmdb("/discover/movie", { with_genres: id, sort_by: "popularity.desc" }); }
+  async function getRecommendations(id) { return await tmdb(`/movie/${id}/recommendations`, { language: "en-US", page: 1 }); }
+  async function getWeather(city) { return await safeFetch(`${WEATHER_BASE}/current.json?key=${WEATHER_KEY}&q=${encodeURIComponent(city)}`); }
+
+  /* ========= Gemini flash call - brief responses, no bold syntax ========= */
+  async function callGemini(prompt) {
+    try {
+      // Use Gemini flash model
+      const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=" + encodeURIComponent(GEMINI_KEY);
+
+      const systemInstr = "You are a concise movie assistant. Reply in one or two short sentences. Do not use bold, markdown, or lists. Keep answers short.";
+      const body = {
+        contents: [
+          { role: "system", parts: [{ text: systemInstr }] },
+          { role: "user", parts: [{ text: prompt }] }
+        ],
+        temperature: 0.25,
+        candidate_count: 1,
+        max_output_tokens: 150
+      };
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+
+      const json = await res.json();
+      const text = json?.candidates?.[0]?.content?.parts?.[0] || json?.output?.[0]?.content?.text || null;
+      if (!text) return "AI did not return a response.";
+      // sanitize: remove bold markers, strip tags
+      const sanitized = text.toString().replace(/\*\*(.*?)\*\*/g, "$1").replace(/<\/?strong>/gi, "").replace(/<\/?b>/gi,"").trim();
+      // truncate to short answer if long
+      if (sanitized.length > 220) return sanitized.slice(0, 200).trim() + "...";
+      return sanitized;
+    } catch (err) {
+      console.error("Gemini call error", err);
+      return "AI unavailable right now.";
+    }
+  }
+
+  /* ========= DOM refs ========= */
+  const slidesEl = document.getElementById("slides");
+  const heroTitle = document.getElementById("heroTitle");
+  const heroOverview = document.getElementById("heroOverview");
+  const heroWatchBtn = document.getElementById("heroWatchBtn");
+  const heroDetailBtn = document.getElementById("heroDetailBtn");
+  const heroDots = document.getElementById("heroDots");
+  const modalBackdrop = document.getElementById("modalBackdrop");
+  const modalPoster = document.getElementById("modalPoster");
+  const modalTitle = document.getElementById("modalTitle");
+  const modalOverview = document.getElementById("modalOverview");
+  const modalMeta = document.getElementById("modalMeta");
+  const modalPlayer = document.getElementById("modalPlayer");
+  const modalDownload = document.getElementById("modalDownload");
+  const modalCloseBtn = document.getElementById("modalCloseBtn");
+  const addWatchlistBtn = document.getElementById("addWatchlistBtn");
+  const autoplayCheckbox = document.getElementById("modalAutoplay");
+
+  const trendingRow = document.getElementById("trendingRow");
+  const genreRow = document.getElementById("genreRow");
+  const weatherRow = document.getElementById("weatherRow");
+  const aiRow = document.getElementById("aiRow");
+  const weatherHeading = document.getElementById("weatherHeading");
+
+  const assistantFab = document.getElementById("assistantFab");
+  const assistantPanel = document.getElementById("assistantPanel");
+  const assistantClose = document.getElementById("assistantClose");
+  const assistantBody = document.getElementById("assistantBody");
+  const assistantInput = document.getElementById("assistantInput");
+  const assistantSend = document.getElementById("assistantSend");
+
+  const openAssistantTop = document.getElementById("openAssistantTop");
+  const openWatchlist = document.getElementById("openWatchlist");
+  const openWatchlistSmall = document.getElementById("openWatchlistSmall");
+  const watchlistPanel = document.getElementById("watchlistPanel");
+  const watchlistContent = document.getElementById("watchlistContent");
+  const closeWatchlist = document.getElementById("closeWatchlist");
+
+  const searchInput = document.getElementById("searchInput");
+  const suggestions = document.getElementById("suggestions");
+
+  // templates
+  const movieCardTpl = document.getElementById("movieCardTemplate");
+  const smallCardTpl = document.getElementById("smallCardTemplate");
+
+  /* ========= state ========= */
+  let heroMovies = [];
+  let currentHero = 0;
+  let userCity = null;
+  let watchlist = loadWatchlist();
+
+  /* ========= helpers ========= */
+  function createCardNode(movie) {
+    const node = movieCardTpl.content.cloneNode(true);
+    const el = node.querySelector(".movie-card");
+    const img = node.querySelector(".movie-poster");
+    const title = node.querySelector(".movie-title");
+    const meta = node.querySelector(".movie-meta");
+
+    img.src = movie.poster_path ? `https://image.tmdb.org/t/p/w500${movie.poster_path}` : "";
+    img.alt = movie.title || movie.name || "Movie";
+    title.textContent = movie.title || movie.name || "Untitled";
+    meta.textContent = `⭐ ${movie.vote_average?.toFixed(1) || "N/A"} • ${movie.release_date ? movie.release_date.slice(0,4) : ""}`;
+
+    el.addEventListener("click", () => openModal(movie.id));
+    return el;
+  }
+
+  function createSmallNode(movie) {
+    const node = smallCardTpl.content.cloneNode(true);
+    const wrapper = node.querySelector(".small-card");
+    wrapper.querySelector("img").src = movie.poster_path ? `https://image.tmdb.org/t/p/w154${movie.poster_path}` : "";
+    wrapper.querySelector(".s-title").textContent = movie.title || movie.name || "Untitled";
+    wrapper.querySelector(".s-meta").textContent = `⭐ ${movie.vote_average?.toFixed(1) || "N/A"}`;
+    wrapper.addEventListener("click", () => openModal(movie.id));
+    return wrapper;
+  }
+
+  function saveWatchlist() {
+    try { localStorage.setItem("ns_watchlist_v1", JSON.stringify(watchlist || [])); } catch (err) { console.warn("Could not save watchlist", err); }
+  }
+  function loadWatchlist() {
+    try {
+      const raw = localStorage.getItem("ns_watchlist_v1");
+      return raw ? JSON.parse(raw) : [];
+    } catch (err) { return []; }
+  }
+  function addToWatchlist(movie) {
+    if (!movie) return;
+    if (!watchlist.find(m => m.id === movie.id)) {
+      watchlist.unshift({ id: movie.id, title: movie.title, poster: movie.poster_path });
+      saveWatchlist();
+      renderWatchlist();
+    }
+  }
+  function removeFromWatchlist(id) {
+    watchlist = watchlist.filter(m => m.id !== id);
+    saveWatchlist(); renderWatchlist();
+  }
+  function renderWatchlist() {
+    watchlistContent.innerHTML = "";
+    if (!watchlist.length) {
+      watchlistContent.innerHTML = '<div class="tiny">Your watchlist is empty</div>'; return;
+    }
+    watchlist.forEach(item => {
+      const row = document.createElement("div");
+      row.style.display = "flex"; row.style.gap = "8px"; row.style.alignItems = "center";
+      row.innerHTML = `<img src="${item.poster ? `https://image.tmdb.org/t/p/w154${item.poster}` : ''}" style="width:64px;height:92px;object-fit:cover;border-radius:6px;" />
+        <div style="flex:1">
+          <div style="font-weight:500">${item.title}</div>
+          <div style="font-size:12px;color:var(--muted)">Saved</div>
+        </div>
+        <div>
+          <button class="btn-ghost" data-id="${item.id}">Remove</button>
+        </div>`;
+      watchlistContent.appendChild(row);
+      row.querySelector("button").addEventListener("click", () => removeFromWatchlist(item.id));
+      row.addEventListener("click", (e) => {
+        if (e.target.tagName.toLowerCase() !== "button") openModal(item.id);
+      });
+    });
+  }
+
+  /* ========= modal open/close ========= */
+  let currentModalMovie = null;
+  async function openModal(movieId) {
+    const data = await getMovie(movieId);
+    if (!data) return;
+    currentModalMovie = data;
+    modalPoster.src = data.poster_path ? `https://image.tmdb.org/t/p/w500${data.poster_path}` : "";
+    modalTitle.textContent = data.title || data.name || "Untitled";
+    modalOverview.textContent = data.overview || "";
+    const genres = (data.genres || []).map(g => g.name).join(", ");
+    modalMeta.textContent = `⭐ ${data.vote_average?.toFixed(1) || "N/A"} • ${data.runtime || "-"} min • ${genres}`;
+    modalDownload.href = `https://dl.vidsrc.vip/movie/${movieId}`;
+    // choose autoplay state
+    const autoplay = autoplayCheckbox.checked;
+    modalPlayer.src = `https://vidfast.pro/movie/${movieId}?autoPlay=${autoplay ? "true" : "false"}`;
+    modalBackdrop.style.display = "flex";
+    modalBackdrop.setAttribute("aria-hidden", "false");
+    addWatchlistBtn.onclick = () => addToWatchlist({ id: data.id, title: data.title, poster: data.poster_path });
+    // put focus on close so keyboard users can easily close
+    modalCloseBtn.focus();
+  }
+
+  function closeModal() {
+    modalBackdrop.style.display = "none";
+    modalBackdrop.setAttribute("aria-hidden", "true");
+    modalPlayer.src = "";
+    currentModalMovie = null;
+  }
+  modalCloseBtn.addEventListener("click", closeModal);
+  modalBackdrop.addEventListener("click", (e) => { if (e.target === modalBackdrop) closeModal(); });
+
+  /* ========= hero population and behavior ========= */
+  async function loadHero() {
+    const pop = await getPopular();
+    const arr = pop?.results || [];
+    heroMovies = arr.slice(0, 8);
+    slidesEl.innerHTML = "";
+    heroDots.innerHTML = "";
+
+    heroMovies.forEach((m, i) => {
+      const s = document.createElement("div"); s.className = "slide";
+      const img = document.createElement("img"); img.src = m.backdrop_path ? `https://image.tmdb.org/t/p/original${m.backdrop_path}` : "";
+      img.alt = m.title || m.name;
+      s.appendChild(img);
+      slidesEl.appendChild(s);
+
+      const dot = document.createElement("button"); dot.className = "hero-dot"; dot.style.width = "10px"; dot.style.height = "10px"; dot.style.borderRadius = "999px"; dot.style.background = i === 0 ? "linear-gradient(90deg,var(--purple-400),var(--purple-600))" : "rgba(255,255,255,0.08)";
+      dot.addEventListener("click", () => showHero(i));
+      heroDots.appendChild(dot);
+    });
+
+    showHero(0);
+    startHeroLoop();
+  }
+
+  function setHeroContent(idx) {
+    const movie = heroMovies[idx] || {};
+    heroTitle.textContent = movie.title || movie.name || "";
+    heroOverview.textContent = (movie.overview || "").slice(0, 400);
+    heroWatchBtn.onclick = () => openModal(movie.id);
+    heroDetailBtn.onclick = () => openModal(movie.id);
+    Array.from(heroDots.children).forEach((d, i) => d.style.background = i === idx ? "linear-gradient(90deg,var(--purple-400),var(--purple-600))" : "rgba(255,255,255,0.08)");
+  }
+
+  let heroTimer = null;
+  function startHeroLoop() {
+    if (heroTimer) clearInterval(heroTimer);
+    heroTimer = setInterval(() => {
+      currentHero = (currentHero + 1) % Math.max(heroMovies.length, 1);
+      showHero(currentHero);
+    }, 6000);
+  }
+
+  function showHero(idx) {
+    currentHero = idx;
+    slidesEl.style.transform = `translateX(-${idx * 100}%)`;
+    setHeroContent(idx);
+  }
+
+  /* ========= rows  ========= */
+  async function loadTrending() {
+    const t = await getTrending();
+    const arr = t?.results || [];
+    trendingRow.innerHTML = "";
+    arr.slice(0, 18).forEach(m => trendingRow.appendChild(createCardNode(m)));
+  }
+
+  const GENRES = [
+    { id: 28, name: "Action" }, { id: 35, name: "Comedy" }, { id: 18, name: "Drama" },
+    { id: 27, name: "Horror" }, { id: 878, name: "Sci-Fi" }, { id: 10749, name: "Romance" }
+  ];
+
+  function loadGenres() {
+    genreRow.innerHTML = "";
+    GENRES.forEach(g => {
+      const wrapper = document.createElement("div");
+      wrapper.className = "movie-card";
+      wrapper.style.minWidth = "150px";
+      wrapper.innerHTML = `<div style="height:120px; display:flex; align-items:center; justify-content:center; font-weight:500; color:#fff;">${g.name}</div>
+        <div style="padding:10px;"><div style="font-size:14px">${g.name}</div><div class="movie-meta tiny">Tap to explore</div></div>`;
+      wrapper.addEventListener("click", async () => {
+        const d = await discoverGenre(g.id);
+        if (d?.results) {
+          trendingRow.innerHTML = "";
+          d.results.slice(0, 12).forEach(m => trendingRow.appendChild(createCardNode(m)));
+          window.scrollTo({ top: document.getElementById("trendingSection").offsetTop - 80, behavior: "smooth" });
+        }
+      });
+      genreRow.appendChild(wrapper);
+    });
+  }
+
+  /* ========= weather recs ========= */
+  async function loadWeatherRecs() {
+    try {
+      const ip = await safeFetch("https://ipapi.co/json/");
+      userCity = ip?.city || "London";
+      const w = await getWeather(userCity);
+      const cond = w?.current?.condition?.text || "";
+      weatherHeading.textContent = `Because it is ${cond.toLowerCase()} in ${userCity}`;
+      // map weather to a genre
+      let g = 28;
+      if (/rain|drizzle|shower/i.test(cond)) g = 18;
+      if (/clear|sunny/i.test(cond)) g = 35;
+      const rec = await discoverGenre(g);
+      weatherRow.innerHTML = "";
+      (rec?.results || []).slice(0, 12).forEach(m => weatherRow.appendChild(createCardNode(m)));
+    } catch (err) {
+      console.warn("Weather recs failed", err);
+    }
+  }
+
+  /* ========= AI Picks ========= */
+  async function loadAiPicks() {
+    try {
+      const prompt = "Give 8 short popular movie titles I should suggest to a general audience. Return titles only, each on its own line.";
+      const ai = await callGemini(prompt);
+      const lines = ai.split(/\r?\n/).map(s => s.replace(/^\d+\.\s*/, "").trim()).filter(Boolean);
+      const results = [];
+      for (let t of lines) {
+        const s = await searchTMDB(t);
+        if (s?.results?.length) results.push(s.results[0]);
+        if (results.length >= 8) break;
+      }
+      aiRow.innerHTML = "";
+      results.forEach(m => aiRow.appendChild(createCardNode(m)));
+    } catch (err) {
+      console.warn("AI picks failed", err);
+    }
+  }
+
+  /* ========= search suggestions and action ========= */
+  let suggestTimer = null;
+  searchInput.addEventListener("input", (e) => {
+    const q = e.target.value.trim();
+    if (suggestTimer) clearTimeout(suggestTimer);
+    if (!q) { suggestions.style.display = "none"; suggestions.innerHTML = ""; return; }
+    suggestTimer = setTimeout(async () => {
+      const s = await searchTMDB(q);
+      if (!s?.results?.length) { suggestions.style.display = "none"; suggestions.innerHTML = ""; return; }
+      suggestions.innerHTML = "";
+      s.results.slice(0, 8).forEach(item => {
+        const div = document.createElement("div");
+        div.className = "suggestion";
+        div.innerHTML = `<img src="${item.poster_path ? `https://image.tmdb.org/t/p/w92${item.poster_path}` : ''}" style="width:44px;height:62px;object-fit:cover;border-radius:6px;" />
+          <div style="flex:1"><div style="font-size:14px">${item.title}</div><div class="tiny">${item.release_date ? item.release_date.slice(0,4) : ''} • ⭐ ${item.vote_average?.toFixed(1) || "N/A"}</div></div>`;
+        div.addEventListener("click", () => { openModal(item.id); suggestions.style.display = "none"; });
+        suggestions.appendChild(div);
+      });
+      suggestions.style.display = "block";
+    }, 260);
+  });
+
+  searchInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      const q = searchInput.value.trim();
+      if (!q) return;
+      (async () => {
+        const results = await searchTMDB(q);
+        if (results?.results?.length) {
+          trendingRow.innerHTML = "";
+          results.results.slice(0, 18).forEach(m => trendingRow.appendChild(createCardNode(m)));
+          window.scrollTo({ top: document.getElementById("trendingSection").offsetTop - 80, behavior: "smooth" });
+          suggestions.style.display = "none";
+        }
+      })();
+    }
+  });
+
+  /* ========= assistant UI and logic ========= */
+  function appendBubble(text, who = "ai", html = false) {
+    const d = document.createElement("div");
+    d.className = "bubble " + (who === "user" ? "user" : "ai");
+    if (html) d.innerHTML = text; else d.textContent = text;
+    assistantBody.appendChild(d);
+    assistantBody.scrollTop = assistantBody.scrollHeight;
+  }
+
+  assistantFab.addEventListener("click", () => {
+    assistantPanel.style.display = assistantPanel.style.display === "none" || assistantPanel.style.display === "" ? "flex" : "none";
+    if (assistantPanel.style.display === "flex") assistantInput.focus();
+  });
+  assistantClose.addEventListener("click", () => assistantPanel.style.display = "none");
+  openAssistantTop.addEventListener("click", () => { assistantPanel.style.display = "flex"; assistantInput.focus(); });
+
+  assistantSend.addEventListener("click", handleAssistant);
+  assistantInput.addEventListener("keydown", (e) => { if (e.key === "Enter") handleAssistant(); });
+
+  async function handleAssistant() {
+    const q = (assistantInput.value || "").trim();
+    if (!q) return;
+    appendBubble(q, "user");
+    assistantInput.value = "";
+    appendBubble("...", "ai");
+    // include weather context
+    const city = userCity || "your area";
+    const w = await getWeather(city).catch(()=>null);
+    const cond = w?.current?.condition?.text || "";
+    const prompt = `User asked: "${q}". Location: ${city}. Weather: ${cond}. Recommend up to 5 movies with a one sentence reason for each. Include movie titles in quotes. Keep it very short.`;
+    const ai = await callGemini(prompt);
+    // remove last "..." bubble
+    if (assistantBody.lastChild && assistantBody.lastChild.textContent === "...") assistantBody.removeChild(assistantBody.lastChild);
+    // show short ai answer
+    appendBubble(ai, "ai");
+    // extract quoted titles
+    const titles = Array.from(ai.matchAll(/["“](.+?)["”]/g)).map(m => m[1]).slice(0, 6);
+    for (const t of titles) {
+      const s = await searchTMDB(t);
+      if (s?.results?.length) {
+        const movie = s.results[0];
+        const small = createSmallNode(movie);
+        const wrapper = document.createElement("div");
+        wrapper.className = "bubble ai";
+        wrapper.appendChild(small);
+        assistantBody.appendChild(wrapper);
+        assistantBody.scrollTop = assistantBody.scrollHeight;
+      }
+    }
+  }
+
+  /* ========= watchlist toggles ========= */
+  document.getElementById("openWatchlist").addEventListener("click", () => {
+    watchlistPanel.style.display = "block"; renderWatchlist();
+  });
+  document.getElementById("openWatchlistSmall").addEventListener("click", () => {
+    watchlistPanel.style.display = "block"; renderWatchlist();
+  });
+  document.getElementById("closeWatchlist").addEventListener("click", () => watchlistPanel.style.display = "none");
+
+  /* ========= initial load ========= */
+  async function init() {
+    renderWatchlist();
+    await loadHero();
+    await loadTrending();
+    loadGenres();
+    await loadWeatherRecs();
+    await loadAiPicks();
+
+    // keyboard: escape closes modals and panels
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (modalBackdrop.style.display === "flex") closeModal();
+        if (assistantPanel.style.display === "flex") assistantPanel.style.display = "none";
+        if (watchlistPanel.style.display === "block") watchlistPanel.style.display = "none";
+      }
+    });
+  }
+
+  // run init after DOM loaded
+  window.addEventListener("load", init);
+  </script>
+</body>
+</html>
